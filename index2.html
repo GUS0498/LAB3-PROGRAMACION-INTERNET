@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <title>BIT-BANK ATM: SOUND & ACTION</title>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --neon: #00ff41;
+            --dark: #001a00;
+            --screen: #0a0e0a;
+            --metal: #333;
+        }
+
+        body {
+            background: #111;
+            color: var(--neon);
+            font-family: 'VT323', monospace;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            flex-direction: column;
+        }
+
+        #machine-wrap {
+            background: #222;
+            padding: 25px;
+            border: 6px solid #444;
+            border-radius: 15px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.9);
+            text-align: center;
+        }
+
+        #screen {
+            width: 480px;
+            height: 380px;
+            background: var(--screen);
+            border: 12px solid #111;
+            border-radius: 5px;
+            position: relative;
+            padding: 20px;
+            box-sizing: border-box;
+            overflow: hidden;
+            box-shadow: inset 0 0 40px #000;
+            text-transform: uppercase;
+        }
+
+        /* Scanlines */
+        #screen::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.1) 50%);
+            background-size: 100% 3px;
+            pointer-events: none;
+        }
+
+        .view {
+            display: none;
+            height: 100%;
+            flex-direction: column;
+        }
+
+        .active {
+            display: flex;
+        }
+
+        input {
+            background: transparent;
+            border: none;
+            border-bottom: 2px solid var(--neon);
+            color: var(--neon);
+            font-family: 'VT323';
+            font-size: 2rem;
+            text-align: center;
+            width: 80%;
+            outline: none;
+            margin: 10px auto;
+        }
+
+        #pinpad {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-top: 20px;
+            background: #1a1a1a;
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        .key {
+            width: 60px;
+            height: 45px;
+            background: #444;
+            border: none;
+            color: white;
+            font-family: 'VT323';
+            font-size: 1.4rem;
+            cursor: pointer;
+            border-bottom: 4px solid #000;
+        }
+
+        .key:active {
+            transform: translateY(2px);
+            border-bottom: 1px solid #000;
+        }
+
+        .key.red {
+            background: #800;
+        }
+
+        .key.green {
+            background: #080;
+        }
+
+        .btn-opt {
+            background: var(--dark);
+            border: 1px solid var(--neon);
+            color: var(--neon);
+            padding: 8px;
+            margin: 5px;
+            cursor: pointer;
+            font-family: 'VT323';
+            font-size: 1.2rem;
+        }
+
+        .btn-opt:hover {
+            background: var(--neon);
+            color: var(--dark);
+        }
+
+        .history {
+            font-size: 0.8rem;
+            text-align: left;
+            border-top: 1px dashed var(--neon);
+            margin-top: 10px;
+            height: 60px;
+            overflow: hidden;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="machine-wrap">
+        <div id="screen">
+            <div id="v-start" class="view active">
+                <h1>BIT-BANK V.2</h1>
+                <p>SISTEMA DE SEGURIDAD ACTIVADO</p>
+                <div style="margin-top: 50px;">
+                    <button class="btn-opt" onclick="initAudioAndStart()">[ INSERTAR TARJETA ]</button>
+                </div>
+                <p style="font-size: 0.7rem; margin-top: 80px;">SOPORTE: 01-800-ARCADE</p>
+            </div>
+
+            <div id="v-pin" class="view">
+                <h2>IDENTIFÍQUESE</h2>
+                <div id="pin-display" style="font-size: 3rem; margin: 20px 0;">____</div>
+                <p id="pin-msg"></p>
+                <p style="font-size: 0.8rem;">USE EL PINPAD FÍSICO</p>
+            </div>
+
+            <div id="v-menu" class="view">
+                <h3 id="u-name">USER: ---</h3>
+                <p>SALDO: <span id="u-bal" style="color:white"></span></p>
+                <div style="display: grid; grid-template-columns: 1fr 1fr;">
+                    <button class="btn-opt" onclick="changeView('v-withdraw')">1. RETIRO</button>
+                    <button class="btn-opt" onclick="changeView('v-deposit')">2. DEPÓSITO</button>
+                    <button class="btn-opt" onclick="changeView('v-change-pin')">3. CAMBIAR PIN</button>
+                    <button class="btn-opt" onclick="logout()" style="border-color: red; color: red;">4. SALIR</button>
+                </div>
+                <div class="history" id="u-logs"></div>
+            </div>
+
+            <div id="v-withdraw" class="view">
+                <h2>RETIRAR EFECTIVO</h2>
+                <button class="btn-opt" onclick="action('withdraw', 20)">$20</button>
+                <button class="btn-opt" onclick="action('withdraw', 50)">$50</button>
+                <button class="btn-opt" onclick="action('withdraw', 100)">$100</button>
+                <button class="btn-opt" onclick="changeView('v-menu')">VOLVER</button>
+            </div>
+
+            <div id="v-deposit" class="view">
+                <h2>DEPOSITAR</h2>
+                <p>INGRESE MONTO EN EL PINPAD Y PULSE ENTER:</p>
+                <div id="amount-input" style="font-size: 2.5rem; color: white;">$0</div>
+                <button class="btn-opt" onclick="changeView('v-menu')">CANCELAR</button>
+            </div>
+
+            <div id="v-change-pin" class="view">
+                <h2>NUEVO PIN</h2>
+                <p>INGRESE 4 DÍGITOS:</p>
+                <div id="new-pin-display" style="font-size: 2.5rem; color: white;">____</div>
+                <p id="change-msg" style="font-size: 0.8rem;"></p>
+                <button class="btn-opt" onclick="changeView('v-menu')">VOLVER</button>
+            </div>
+        </div>
+
+        <div id="pinpad">
+            <button class="key" onclick="kp('1')">1</button>
+            <button class="key" onclick="kp('2')">2</button>
+            <button class="key" onclick="kp('3')">3</button>
+            <button class="key" onclick="kp('4')">4</button>
+            <button class="key" onclick="kp('5')">5</button>
+            <button class="key" onclick="kp('6')">6</button>
+            <button class="key" onclick="kp('7')">7</button>
+            <button class="key" onclick="kp('8')">8</button>
+            <button class="key" onclick="kp('9')">9</button>
+            <button class="key red" onclick="kp('C')">CLR</button>
+            <button class="key" onclick="kp('0')">0</button>
+            <button class="key green" onclick="kp('E')">ENT</button>
+        </div>
+    </div>
+
+    <script>
+        // --- MOTOR DE AUDIO ---
+        let audioCtx = null;
+
+        function playSound(freq, type, duration, vol = 0.1) {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            g.gain.setValueAtTime(vol, audioCtx.currentTime);
+            g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+            osc.connect(g); g.connect(audioCtx.destination);
+            osc.start(); osc.stop(audioCtx.currentTime + duration);
+        }
+
+        const sfx = {
+            key: () => playSound(600, 'sine', 0.1),
+            enter: () => playSound(800, 'square', 0.2),
+            error: () => playSound(150, 'sawtooth', 0.4, 0.2),
+            success: () => { playSound(500, 'sine', 0.1); setTimeout(() => playSound(700, 'sine', 0.2), 100); },
+            cash: () => {
+                for (let i = 0; i < 8; i++) setTimeout(() => playSound(300 + (i * 50), 'triangle', 0.1), i * 60);
+            }
+        };
+
+        // --- LÓGICA ATM ---
+        let users = JSON.parse(localStorage.getItem('atm_db')) || {
+            "1234": { name: "ALFA", bal: 1000, logs: ["SISTEMA INICIADO"] },
+            "5678": { name: "BETA", bal: 500, logs: ["SISTEMA INICIADO"] }
+        };
+
+        let currentPin = "";
+        let activeUser = null;
+        let currentView = "v-start";
+        let tempInput = ""; // Para depósitos y nuevo pin
+
+        function initAudioAndStart() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            sfx.success();
+            changeView('v-pin');
+        }
+
+        function changeView(id) {
+            currentView = id;
+            tempInput = "";
+            $('.view').removeClass('active');
+            $('#' + id).addClass('active');
+            if (id === 'v-menu') renderMenu();
+            if (id === 'v-pin') { currentPin = ""; updatePinDisplay(); }
+        }
+
+        function kp(k) {
+            if (k === 'C') { sfx.error(); tempInput = ""; currentPin = ""; }
+            else if (k === 'E') { handleEnter(); return; }
+            else {
+                sfx.key();
+                if (currentView === 'v-pin') { if (currentPin.length < 4) currentPin += k; }
+                else { tempInput += k; }
+            }
+            updateDisplays();
+        }
+
+        function updateDisplays() {
+            // PIN LOGIN
+            let dots = ""; for (let i = 0; i < 4; i++) dots += currentPin[i] ? "*" : "_";
+            $('#pin-display').text(dots);
+            // DEPÓSITO
+            if (currentView === 'v-deposit') $('#amount-input').text("$" + (tempInput || "0"));
+            // CAMBIO PIN
+            if (currentView === 'v-change-pin') {
+                let pDots = ""; for (let i = 0; i < 4; i++) pDots += tempInput[i] ? "*" : "_";
+                $('#new-pin-display').text(pDots);
+            }
+        }
+
+        function handleEnter() {
+            sfx.enter();
+            if (currentView === 'v-pin') {
+                if (users[currentPin]) {
+                    activeUser = currentPin;
+                    sfx.success();
+                    changeView('v-menu');
+                } else {
+                    sfx.error();
+                    $('#pin-msg').text("ACCESO DENEGADO");
+                    currentPin = "";
+                    updateDisplays();
+                }
+            }
+            else if (currentView === 'v-deposit') {
+                if (tempInput > 0) action('deposit', parseInt(tempInput));
+            }
+            else if (currentView === 'v-change-pin') {
+                if (tempInput.length === 4) action('changePin', tempInput);
+                else { sfx.error(); $('#change-msg').text("DEBEN SER 4 DÍGITOS"); }
+            }
+        }
+
+        function renderMenu() {
+            const u = users[activeUser];
+            $('#u-name').text("AGENTE: " + u.name);
+            $('#u-bal').text("$" + u.bal);
+            $('#u-logs').html(u.logs.slice(-3).reverse().join("<br>"));
+        }
+
+        function action(type, val) {
+            const u = users[activeUser];
+            if (type === 'withdraw') {
+                if (u.bal >= val) {
+                    u.bal -= val;
+                    u.logs.push("RETIRO: $" + val);
+                    sfx.cash();
+                    alert("RECOJA EFECTIVO");
+                } else { sfx.error(); alert("SALDO INSUFICIENTE"); }
+            }
+            else if (type === 'deposit') {
+                u.bal += val;
+                u.logs.push("DEPÓSITO: $" + val);
+                sfx.success();
+            }
+            else if (type === 'changePin') {
+                const data = u;
+                delete users[activeUser];
+                activeUser = val;
+                users[activeUser] = data;
+                users[activeUser].logs.push("PIN ACTUALIZADO");
+                sfx.success();
+                alert("PIN CAMBIADO");
+            }
+
+            localStorage.setItem('atm_db', JSON.stringify(users));
+            changeView('v-menu');
+        }
+
+        function logout() { sfx.error(); activeUser = null; changeView('v-start'); }
+    </script>
+</body>
+
+</html>
